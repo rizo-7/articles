@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Easy English: A, An, The Quiz</title>
+    <style>
+        :root {
+            --primary: #4A90E2;
+            --success: #27AE60;
+            --error: #C0392B;
+            --bg: #EDF2F7;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            touch-action: manipulation;
+        }
+
+        #quiz-card {
+            background: white;
+            width: 95%;
+            max-width: 450px;
+            padding: 1.5rem;
+            border-radius: 24px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+            text-align: center;
+            transition: background 0.2s ease;
+        }
+
+        .timer-tray {
+            width: 100%;
+            height: 12px;
+            background: #E2E8F0;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        #bar {
+            width: 100%;
+            height: 100%;
+            background: var(--primary);
+            transition: width 0.1s linear;
+        }
+
+        .question-box {
+            font-size: 1.5rem;
+            line-height: 1.4;
+            min-height: 80px;
+            margin-bottom: 20px;
+            color: #2D3748;
+        }
+
+        .btn-grid {
+            display: grid;
+            gap: 12px;
+        }
+
+        /* Fat-Finger Buttons */
+        .choice-btn {
+            padding: 18px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            border: 3px solid #E2E8F0;
+            border-radius: 16px;
+            background: white;
+            color: #4A5568;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+
+        .choice-btn:active {
+            transform: scale(0.95);
+            background: #F7FAFC;
+        }
+
+        #hint-text {
+            margin-top: 15px;
+            font-size: 0.9rem;
+            color: #718096;
+            font-style: italic;
+            height: 20px;
+        }
+
+        .hidden { display: none; }
+        .score-big { font-size: 4rem; color: var(--primary); margin: 0; }
+    </style>
+</head>
+<body>
+
+<div id="quiz-card">
+    <div id="play-area">
+        <div class="timer-tray"><div id="bar"></div></div>
+        <div id="q-count" style="font-weight:bold; color: #A0AEC0;">1 / 20</div>
+        
+        <div class="question-box" id="q-text">Loading...</div>
+        
+        <div class="btn-grid">
+            <button class="choice-btn" id="btn-a">a</button>
+            <button class="choice-btn" id="btn-an">an</button>
+            <button class="choice-btn" id="btn-the">the</button>
+        </div>
+        
+        <div id="hint-text"></div>
+    </div>
+
+    <div id="result-area" class="hidden">
+        <h1>Finished!</h1>
+        <p class="score-big" id="final-percent">0%</p>
+        <p id="final-raw" style="font-size: 1.2rem;"></p>
+        <button class="choice-btn" style="width: 100%; background: var(--primary); color: white; border: none; margin-top: 20px;" id="retry">Play Again</button>
+    </div>
+</div>
+
+<script>
+    // Beginner-friendly questions (Simple vocabulary)
+    const bank = [
+        { q: "I eat ___ apple every day.", a: "an", h: "Apple starts with A, E, I, O, U" },
+        { q: "I have ___ dog.", a: "a", h: "Just one random dog" },
+        { q: "Look at ___ sun!", a: "the", h: "There is only one sun" },
+        { q: "She is ___ girl.", a: "a", h: "One person" },
+        { q: "I see ___ big bus.", a: "a", h: "Starts with a 'B' sound" },
+        { q: "Open ___ door, please.", a: "the", h: "The specific door in this room" },
+        { q: "He wants ___ orange.", a: "an", h: "Orange starts with A, E, I, O, U" },
+        { q: "I saw ___ elephant.", a: "an", h: "Elephant starts with A, E, I, O, U" },
+        { q: "This is ___ book I love.", a: "the", h: "A specific book" },
+        { q: "I have ___ red pen.", a: "a", h: "One pen" },
+        { q: "___ moon is white.", a: "the", h: "There is only one moon" },
+        { q: "She has ___ umbrella.", a: "an", h: "Umbrella starts with A, E, I, O, U" },
+        { q: "Where is ___ bathroom?", a: "the", h: "A specific place" },
+        { q: "I am ___ student.", a: "a", h: "One person" },
+        { q: "Give me ___ egg.", a: "an", h: "Egg starts with A, E, I, O, U" },
+        { q: "___ sky is blue.", a: "the", h: "The one and only sky" },
+        { q: "It is ___ happy day.", a: "a", h: "One day" },
+        { q: "I want ___ ice cream.", a: "an", h: "Ice starts with A, E, I, O, U" },
+        { q: "Shut ___ window.", a: "the", h: "The specific window here" },
+        { q: "He eats ___ banana.", a: "a", h: "One banana" }
+    ];
+
+    let current = 0;
+    let score = 0;
+    let timer;
+    let timeLimit = 45;
+    let remaining;
+    let locked = false;
+
+    function start() {
+        current = 0;
+        score = 0;
+        document.getElementById('play-area').classList.remove('hidden');
+        document.getElementById('result-area').classList.add('hidden');
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        locked = false;
+        document.getElementById('quiz-card').style.background = "white";
+        document.getElementById('hint-text').innerText = "";
+        
+        const data = bank[current];
+        document.getElementById('q-count').innerText = `${current + 1} / ${bank.length}`;
+        document.getElementById('q-text').innerText = data.q;
+
+        remaining = timeLimit;
+        clearInterval(timer);
+        timer = setInterval(tick, 100);
+    }
+
+    function tick() {
+        remaining -= 0.1;
+        const width = (remaining / timeLimit) * 100;
+        document.getElementById('bar').style.width = width + "%";
+        
+        // Show hint halfway through
+        if (remaining < 40) {
+            document.getElementById('hint-text').innerText = "Hint: " + bank[current].h;
+        }
+
+        if (remaining <= 0) {
+            check("timeout");
+        }
+    }
+
+    function check(userAnswer) {
+        if (locked) return;
+        locked = true;
+        clearInterval(timer);
+
+        const correct = bank[current].a;
+        const isRight = userAnswer.trim().toLowerCase() === correct;
+
+        if (isRight) {
+            score++;
+            document.getElementById('quiz-card').style.background = "#D1FAE5"; // Green Flash
+        } else {
+            document.getElementById('quiz-card').style.background = "#FEE2E2"; // Red Flash
+        }
+
+        setTimeout(() => {
+            current++;
+            if (current < bank.length) {
+                loadQuestion();
+            } else {
+                finish();
+            }
+        }, 700);
+    }
+
+    function finish() {
+        document.getElementById('play-area').classList.add('hidden');
+        document.getElementById('result-area').classList.remove('hidden');
+        document.getElementById('quiz-card').style.background = "white";
+        
+        const perc = Math.round((score / bank.length) * 100);
+        document.getElementById('final-percent').innerText = perc + "%";
+        document.getElementById('final-raw').innerText = `You got ${score} out of ${bank.length} correct!`;
+    }
+
+    // Standard Event Listeners (No inline onclick)
+    document.getElementById('btn-a').addEventListener('click', () => check('a'));
+    document.getElementById('btn-an').addEventListener('click', () => check('an'));
+    document.getElementById('btn-the').addEventListener('click', () => check('the'));
+    document.getElementById('retry').addEventListener('click', start);
+
+    // Initialize
+    start();
+</script>
+
+</body>
+</html>
